@@ -575,11 +575,12 @@ NS_ASSUME_NONNULL_BEGIN
   @try {
     supported = self.appAttestService.isSupported;
   } @catch (NSException *exception) {
-    // DeviceCheck on iOS 27.0.1 can send appAttestType to its own XPC
-    // reply bookkeeping object. Treat this exact OS service failure like a
-    // failed attestation, never as a valid token or a successful handshake.
+    // DeviceCheck on iOS 27.0.1 can send appAttestType to a wrong object. The
+    // receiver class varies between reports, so match the selector only. Treat
+    // this exact OS service failure like a failed attestation, never as a valid
+    // token or a successful handshake.
     if (![exception.name isEqualToString:NSInvalidArgumentException] ||
-        ![exception.reason hasPrefix:@"-[_NSXPCConnectionExpectedReplies appAttestType]: unrecognized selector"]) {
+        ![exception.reason containsString:@" appAttestType]: unrecognized selector"]) {
       @throw;
     }
     NSError *error = [_GACAppCheckErrorUtil errorWithFailureReason:

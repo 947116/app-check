@@ -98,6 +98,28 @@ GAC_APP_ATTEST_PROVIDER_AVAILABILITY
   XCTAssertEqual(self.fakeAppAttestService.generateAssertionCallCount, 0);
 }
 
+- (void)testSupportQueryRejectsTheSameDeviceCheckFailureForAnyReceiverClass {
+  // The receiver is whatever object DeviceCheck messages by mistake. Field
+  // report on iOS 27.0.1: DCDeviceMetadataDaemonConnection.
+  self.fakeAppAttestService.supportQueryException = [NSException
+      exceptionWithName:NSInvalidArgumentException
+                 reason:@"-[DCDeviceMetadataDaemonConnection appAttestType]: unrecognized selector sent to instance 0x1234"
+               userInfo:nil];
+  FBLPromise<NSNull *> *promise = [self.provider isAppAttestSupported];
+  XCTAssertTrue(promise.isRejected);
+  XCTAssertEqualObjects(promise.error.domain, GACAppCheckErrorDomain);
+  XCTAssertEqual(self.fakeAppAttestService.generateKeyCallCount, 0);
+}
+
+- (void)testSupportQueryDoesNotMaskAnotherUnrecognizedSelector {
+  self.fakeAppAttestService.supportQueryException = [NSException
+      exceptionWithName:NSInvalidArgumentException
+                 reason:@"-[DCDeviceMetadataDaemonConnection otherSelector]: unrecognized selector sent to instance 0x1234"
+               userInfo:nil];
+  XCTAssertThrowsSpecificNamed([self.provider isAppAttestSupported], NSException,
+                              NSInvalidArgumentException);
+}
+
 - (void)testSupportQueryDoesNotMaskOtherInvalidArguments {
   self.fakeAppAttestService.supportQueryException =
       [NSException exceptionWithName:NSInvalidArgumentException reason:@"unrelated bug" userInfo:nil];
